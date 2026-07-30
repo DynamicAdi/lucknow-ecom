@@ -7,3 +7,64 @@ datasource db {
   provider = "postgresql"
 }
 
+enum LoginMethods {
+  GOOGLE
+  JWT
+  FACEBOOK
+  APPLE
+}
+
+enum ROLE {
+  ADMIN
+  ARTIST
+  CUSTOMER
+  INFLUENCER
+  DELIVERY_PARTNER
+}
+
+enum AddressType {
+  HOME
+  OFFICE
+  RESIDENTIAL
+}
+
+model User {
+  id          String        @id @default(nanoid())
+  name        String
+  username    String       @unique
+  phone       String?        @unique
+ 
+  email       String        @unique
+  password    String
+  role        ROLE          @default(CUSTOMER)
+  loginMethod LoginMethods? @default(JWT)
+
+  isBanned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  address Address[]
+}
+
+model Address {
+  id     String @id @default(uuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+
+  // Address lines
+  label      AddressType @default(HOME)
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postalCode String
+  country    String
+
+  // Flags & Type
+  isDefault Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
