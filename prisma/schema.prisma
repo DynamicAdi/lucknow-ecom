@@ -28,12 +28,31 @@ enum AddressType {
   RESIDENTIAL
 }
 
+enum ClothType {
+  READYMADE
+  CUSTOM
+}
+
+enum CustomisationType {
+  COLOR
+  SIZE
+  DESIGN
+  MATERIAL
+}
+
+enum CustomisationOptionType {
+  SELECT
+  INPUT
+  MULTI_SELECT
+  MULTI_INPUT
+}
+
 model User {
-  id          String        @id @default(nanoid())
-  name        String
-  username    String       @unique
-  phone       String?        @unique
- 
+  id       String  @id @default(nanoid())
+  name     String
+  username String  @unique
+  phone    String? @unique
+
   email       String        @unique
   password    String
   role        ROLE          @default(CUSTOMER)
@@ -44,14 +63,18 @@ model User {
   updatedAt DateTime @updatedAt
 
   // Relations
-  address Address[]
+  address         Address[]
+  ratings         Ratings[]
+  carts           Cart[]
+  orders          Order[]
+  wishlists       Wishlist[]
+  productRequests ProductRequest[]
 }
 
 model Address {
   id     String @id @default(uuid())
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-
 
   // Address lines
   label      AddressType @default(HOME)
@@ -67,4 +90,162 @@ model Address {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  description String?
+  image       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  products products[]
+}
+
+model products {
+  id   String @id @default(uuid())
+  slug String @unique
+
+  title       String
+  description String
+  images      String[]
+  type        ClothType @default(READYMADE)
+
+  disCountPrice Int
+  discount      Int?
+  price         Int
+
+  size       String[]
+  material   String
+  highlights String[]
+  colors     String[]
+
+  careInstructions String[]
+  Specifications   Json[]
+  fitInstructions  Json[]
+
+  customizationOptions Json[]
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+  carts                Cart[]
+  ratings              Ratings[]
+  couponId             String
+  coupons              Coupon     @relation("CouponProducts", references: [id], fields: [couponId])
+  orders               Order[]
+  category             Category?  @relation(fields: [categoryId], references: [id])
+  categoryId           String?
+  wishlists            Wishlist[]
+}
+
+model Customization {
+  id                  String                 @id @default(nanoid())
+  CustomisationTitle  String
+  CustomisationOption customisationOptions[]
+  type                CustomisationType[]
+}
+
+model customisationOptions {
+  id             String                   @id @default(nanoid())
+  title          String
+  subtitle       String?
+  price          Int
+  optionType     CustomisationOptionType?
+  InputVal       String[]
+  SelectedOption String[]
+
+  customization   Customization? @relation(fields: [customizationId], references: [id])
+  customizationId String?
+}
+
+model Ratings {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   products @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  images    String[]
+  rating    Int
+  review    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Cart {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   products @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Coupon {
+  id           String   @id @default(uuid())
+  code         String   @unique
+  description  String?
+  minimumSpend Int
+  maximumSpend Int?
+  discount     Int
+  isActive     Boolean  @default(true)
+  validFrom    DateTime
+  validTo      DateTime
+
+  products  products[] @relation("CouponProducts")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Order {
+  id String @id @default(uuid())
+
+  quantity  Int       @default(1)
+  total     Int
+  status    String    @default("PENDING")
+  userId    String
+  productId String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product   products  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  payments  Payment[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Payment {
+  id      String @id @default(uuid())
+  orderId String
+  order   Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  amount    Int
+  method    String
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Wishlist {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  productId String
+  product   products @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ProductRequest {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  images      String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
