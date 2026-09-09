@@ -1,10 +1,9 @@
 <script setup>
-import { ref, computed, watch, onMounted, nextTick } from "vue";
+import { ref, watch, onMounted, nextTick } from "vue";
 import Testimonials from "./testimonials.vue";
 
 const showPassword = ref(false);
 const rememberMe = ref(false);
-const faces = [11, 32, 47, 65];
 
 const stats = [
   { value: 15000, decimals: 0, suffix: "+", label: "customers across India and abroad" },
@@ -29,18 +28,6 @@ function animateTo(target, decimals) {
 }
 
 watch(index, (i) => animateTo(stats[i].value, stats[i].decimals));
-
-function next() {
-  index.value = (index.value + 1) % stats.length;
-}
-
-const formatted = computed(() => {
-  const stat = stats[index.value];
-  const num = stat.decimals
-    ? displayValue.value.toFixed(stat.decimals)
-    : Math.round(displayValue.value).toLocaleString();
-  return `${num}${stat.suffix}`;
-});
 
 onMounted(() => {
   nextTick(() => animateTo(stats[0].value, stats[0].decimals));
@@ -120,7 +107,7 @@ onMounted(() => {
                 <input type="checkbox" v-model="rememberMe" class="w-3.5 h-3.5 rounded accent-[#00573D]" />
                 <span class="text-xs text-[#5B564C]">Keep me signed in on this device</span>
             </div>
-            <NuxtLink href="/forgot-password" class="text-xs text-[#00573D] hover:underline">Forgot password?</NuxtLink>
+            <NuxtLink href="/auth/forgot-password" class="text-xs text-[#00573D] hover:underline">Forgot password?</NuxtLink>
         </label>
 
 <button
@@ -201,41 +188,11 @@ onMounted(() => {
       </div>
 
       <p class="text-center text-sm mt-7 text-[#8A8478]">
-        New to Chikankari? <a href="#" class="font-semibold text-[#00573D] hover:underline">Create an account</a>
+        New to Chikankari? <LazyNuxtLink href="/auth/signup" class="font-semibold text-[#00573D] hover:underline">Create an account</LazyNuxtLink>
       </p>
     </div>
 
     <Testimonials />
-    <!-- testimonial strip -->
-    <!-- <div class="w-full max-w-md mt-5 rounded-2xl bg-[#FBF7EF] border border-[#ECE4D3] shadow-[0_10px_30px_-15px_rgba(28,26,23,0.12)] px-4 py-3.5 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <div class="flex -space-x-2 shrink-0">
-          <img v-for="n in faces" :key="n" :src="`https://i.pravatar.cc/64?img=${n}`" alt="" class="w-7 h-7 rounded-full border-2 border-white object-cover" />
-        </div>
-        <div class="min-w-0">
-          <div class="flex items-center gap-0.5 text-[#00573D] mb-0.5">
-            <svg v-for="i in 5" :key="i" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 2l2.9 6.26L21.5 9l-4.8 4.66L17.8 21 12 17.77 6.2 21l1.1-7.34L2.5 9l6.6-.74L12 2z" />
-            </svg>
-          </div>
-          <p class="text-xs text-[#8A8478] truncate">
-            <span class="font-semibold text-[#1C1A17] tabular-nums">{{ formatted }}</span>
-            {{ " " }}{{ stats[index].label }}
-          </p>
-        </div>
-      </div>
-      <button
-        type="button"
-        @click="next"
-        aria-label="Show another stat"
-        class="group shrink-0 w-8 h-8 rounded-full border border-[#E4DFD1] bg-white flex items-center justify-center text-[#1C1A17] transition-all duration-200 hover:bg-[#00573D] hover:border-[#00573D] hover:text-white active:scale-90"
-      >
-        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-          <line x1="7" y1="17" x2="17" y2="7" />
-          <polyline points="7 7 17 7 17 17" />
-        </svg>
-      </button>
-    </div> -->
   </div>
 </template>
 

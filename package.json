@@ -27,6 +27,8 @@
   "devDependencies": {
     "@types/pg": "^8.23.1",
     "dotenv": "^17.4.2",
+    "nodemailer": "^10.0.0",
+    "nuxt-nodemailer": "^1.1.4",
     "prisma": "^7.10.0",
     "tsx": "^4.23.13"
   }

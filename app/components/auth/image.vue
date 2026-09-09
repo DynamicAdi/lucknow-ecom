@@ -1,29 +1,5 @@
-<script setup>
-import { ref } from "vue";
-import Login from "~/components/auth/login.vue";
-import image from "~/assets/images/login.png"
-import ForgetPassForm from "~/components/auth/forget-pass-form.vue";
-
-const tilt = ref({ x: 0, y: 0 });
-
-function handleMouseMove(e) {
-  const rect = e.currentTarget.getBoundingClientRect();
-  const px = ((e.clientX - rect.left) / rect.width) * 100;
-  const py = ((e.clientY - rect.top) / rect.height) * 100;
-  spotlight.value = { x: px, y: py };
-  tilt.value = {
-    x: ((py - 50) / 50) * -4,
-    y: ((px - 50) / 50) * 4,
-  };
-}
-function resetTilt() {
-  tilt.value = { x: 0, y: 0 };
-}
-</script>
-
 <template>
-  <div class="w-full h-screen p-8 py-6 flex justify-between gap-4">
-    <div
+        <div
       class="w-1/2 h-full rounded-xl overflow-hidden relative p-6"
       style="perspective: 1000px"
       @mousemove="handleMouseMove"
@@ -58,13 +34,24 @@ function resetTilt() {
       </div>
     </div>
 
-    <ForgetPassForm />
-  </div>
 </template>
+<script setup>
+import { ref } from "vue";
+import image from "~/assets/images/login.png"
 
-<style scoped>
-@import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap");
-.font-display {
-  font-family: "Fraunces", serif;
+const tilt = ref({ x: 0, y: 0 });
+
+function handleMouseMove(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  const px = ((e.clientX - rect.left) / rect.width) * 100;
+  const py = ((e.clientY - rect.top) / rect.height) * 100;
+  spotlight.value = { x: px, y: py };
+  tilt.value = {
+    x: ((py - 50) / 50) * -4,
+    y: ((px - 50) / 50) * 4,
+  };
 }
-</style>
+function resetTilt() {
+  tilt.value = { x: 0, y: 0 };
+}
+</script>

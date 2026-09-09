@@ -44,12 +44,22 @@ export default eventHandler(async (event) => {
             name: true,
             email: true,
             username: true,
+            phone: true,
             role: true
         }
     });
 
     setResponseStatus(event, 201);
-
+    await setUserSession(event, {
+        user: {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            username: user.username,
+            phone: user.phone,
+        }
+    })
     return {
         success: true,
         data: user

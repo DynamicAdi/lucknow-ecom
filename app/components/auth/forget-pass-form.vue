@@ -29,7 +29,7 @@ const previousStep = () => {
 const handleBack = () => {
   if (step.value === 1) {
     // UI only
-    navigateTo('/login')
+    navigateTo('/auth/login')
     return
   }
 
