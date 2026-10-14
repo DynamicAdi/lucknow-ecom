@@ -1,37 +1,101 @@
 <script setup>
-import { ref, watch, onMounted, nextTick } from "vue";
+import { ref } from "vue";
 import Testimonials from "./testimonials.vue";
 
 const showPassword = ref(false);
 const rememberMe = ref(false);
+const errorMessage = ref(false);
 
-const stats = [
-  { value: 15000, decimals: 0, suffix: "+", label: "customers across India and abroad" },
-  { value: 4.9, decimals: 1, suffix: "", label: "average rating from customers" },
-  { value: 92, decimals: 0, suffix: "%", label: "of pieces hand-embroidered to order" },
-];
+const email = ref("")
+const pass = ref("")
+const loading = ref(false);
 
-const index = ref(0);
-const displayValue = ref(0);
+const error = ref({
+  error: false,
+  message: ""
+})
 
-function animateTo(target, decimals) {
-  const from = displayValue.value;
-  const start = performance.now();
-  const duration = 650;
-  function step(now) {
-    const progress = Math.min((now - start) / duration, 1);
-    const eased = 1 - Math.pow(1 - progress, 3);
-    displayValue.value = +(from + (target - from) * eased).toFixed(decimals);
-    if (progress < 1) requestAnimationFrame(step);
-  }
-  requestAnimationFrame(step);
+
+async function checkDetails() {
+    try {
+        await $fetch("/api/user/user", {
+            method: "GET",
+            query: {
+                email: email.value
+            }
+        });
+
+        // User exists
+        return true;
+
+    } catch (error) {
+
+        if (error.statusCode === 404) {
+            console.log(error.statusMessage); // User Not Found
+            return false;
+        }
+
+        console.log("Something went wrong");
+        return false;
+    }
 }
 
-watch(index, (i) => animateTo(stats[i].value, stats[i].decimals));
+let emailTimeout = null;
 
-onMounted(() => {
-  nextTick(() => animateTo(stats[0].value, stats[0].decimals));
-});
+function checkEmail() {
+  clearTimeout(emailTimeout);
+
+  emailTimeout = setTimeout(async () => {
+    const success = await checkDetails();
+
+    if (!success) {
+      error.value = {
+        error: true,
+        message: "Email doesn't already exists",
+      }
+      return true;
+    }
+  }, 1000);
+}
+
+const {
+  loggedIn,
+  user,
+  fetch: fetchSession
+} = useUserSession()
+
+async function handleLogin() {
+  try {
+    loading.value = true
+    const {success} = await $fetch("/api/auth/login", {
+      method: "POST",
+      body: {
+        email: email.value,
+        pass: pass.value,
+      },
+    })
+
+
+    if (success) {      
+      await fetchSession()
+      console.log(user);
+      
+      if (loggedIn.value) {
+        await navigateTo("/")
+      }
+    }
+    // Refresh client-side session
+  } catch (error) {
+    errorMessage.value =
+      error?.data?.message ||
+      "Unable to login. Please try again."
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+
 </script>
 
 <template>
@@ -62,44 +126,52 @@ onMounted(() => {
             </svg>
             <input
               type="email"
+              v-model="email"
+              @blur="checkEmail"
               placeholder="you@email.com"
-              class="h-12 backdrop-blur-sm w-full rounded-lg border border-[#E4DFD1] pl-10 pr-3.5 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15"
+              :class="error.error ? 'border-red-200 bg-red-50' : 'bg-white border-[#E4DFD1]'"
+              class="h-12 backdrop-blur-sm  w-full rounded-lg border pl-10 pr-3.5 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15"
             />
           </div>
+              <p v-if="error.error" class="text-xs text-red-400 mt-1">{{ error.message }}</p>
         </label>
 
         <label class="flex flex-col gap-1.5">
           <div class="flex items-center justify-between">
             <span class="text-xs font-medium text-[#5B564C]">Password</span>
           </div>
-          <div class="relative">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A19B8C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="absolute z-50 left-3.5 top-1/2 -translate-y-1/2">
-              <rect x="3" y="11" width="18" height="11" rx="2" />
-              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-            </svg>
-            <input
-              :type="showPassword ? 'text' : 'password'"
-              placeholder="••••••••"
-              class="h-12 w-full backdrop-blur-sm rounded-lg border border-[#E4DFD1] pl-10 pr-10 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15"
-            />
-            <button
-              type="button"
-              @click="showPassword = !showPassword"
-              class="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#A19B8C] hover:text-[#5B564C]"
-              :aria-label="showPassword ? 'Hide password' : 'Show password'"
-            >
-              <svg v-if="showPassword" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
-                <path d="M6.61 6.61A13.526 13.526 0 0 0 2 11s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
-                <line x1="2" y1="2" x2="22" y2="22" />
-                <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
-              </svg>
-              <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
-                <circle cx="12" cy="12" r="3" />
-              </svg>
-            </button>
-          </div>
+              <div class="relative">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A19B8C" stroke-width="1.6"
+                  stroke-linecap="round" stroke-linejoin="round"
+                  class="absolute z-50 left-3.5 top-1/2 -translate-y-1/2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+
+                <input v-model="pass" :type="showPassword ? 'text' : 'password'" placeholder="••••••••"
+                  class="h-12 w-full rounded-lg border border-[#E4DFD1] bg-white/70 pl-10 pr-12 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none backdrop-blur-sm transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15" />
+
+                <button type="button" @click="showPassword = !showPassword"
+                  class="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer text-[#A19B8C] transition-colors hover:text-[#5B564C]"
+                  :aria-label="showPassword
+                      ? 'Hide password'
+                      : 'Show password'
+                    ">
+                  <svg v-if="showPassword" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9.9 4.24A10.94 10.94 0 0 1 12 4c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+                    <path d="M6.61 6.61A13.526 13.526 0 0 0 2 11s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+                    <line x1="2" y1="2" x2="22" y2="22" />
+                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+                  </svg>
+
+                  <svg v-else width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </button>
+              </div>
         </label>
 
         <label class="flex items-center justify-between -mt-2 cursor-pointer select-none">
@@ -110,9 +182,13 @@ onMounted(() => {
             <NuxtLink href="/auth/forgot-password" class="text-xs text-[#00573D] hover:underline">Forgot password?</NuxtLink>
         </label>
 
+              <p v-if="errorMessage" class="text-xs text-red-400 mt-1">{{ errorMessage }}</p>
+      
 <button
   type="submit"
-  class="group cursor-pointer relative mt-1 flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-lg text-sm font-medium tracking-wide text-white
+  @click="handleLogin"
+  :disabled="error.error || loading || !email  || !pass"
+  class="disabled:opacity-50 group cursor-pointer relative mt-1 flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-lg text-sm font-medium tracking-wide text-white
          transition-all duration-200
          shadow-[inset_0_1px_0_rgba(255,255,255,0.16),inset_0_-2px_4px_rgba(0,0,0,0.12),0_1px_2px_rgba(0,87,61,0.15),0_4px_12px_rgba(0,87,61,0.18)]
          hover:-translate-y-px
@@ -172,12 +248,6 @@ onMounted(() => {
             <path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.962L3.964 7.294C4.672 5.167 6.656 3.58 9 3.58z" />
           </svg>
           <span class="hidden lg:inline">Google</span>
-        </button>
-        <button type="button" class="flex-1 h-12 rounded-lg cursor-pointer bg-white border border-[#E4DFD1] flex items-center justify-center gap-2 text-sm text-[#1C1A17] hover:bg-[#FAF7F0] hover:border-[#D9D0B8] transition-colors">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="#1C1A17">
-            <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zM20.929 17.14c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8C4.706 18.38 3.67 15.57 3.67 12.92c0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.652.95 3.559.95.865 0 2.222-1.01 3.873-1.01.63 0 2.833.06 4.278 2.14-.112.07-2.556 1.5-2.556 4.5.03 3.6 3.13 4.79 3.163 4.8-.03.09-.5 1.72-1.61 3.39z" />
-          </svg>
-          <span class="hidden lg:inline">Apple</span>
         </button>
         <button type="button" class="flex-1 h-12 rounded-lg cursor-pointer bg-white border border-[#E4DFD1] flex items-center justify-center gap-2 text-sm text-[#1C1A17] hover:bg-[#FAF7F0] hover:border-[#D9D0B8] transition-colors">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="#1877F2">

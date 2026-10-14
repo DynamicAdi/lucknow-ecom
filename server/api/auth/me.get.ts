@@ -1,6 +1,6 @@
 export default eventHandler(async (event) => {
-    const user = await requireUserSession(event);
-    if (!user) {
+    const session = await getUserSession(event);
+    if (!session) {
         throw createError({
             statusCode: 401,
             statusMessage: "Unauthorized",
@@ -8,6 +8,7 @@ export default eventHandler(async (event) => {
     }
     return {
         success: true,
-        data: user
+        loggedIn: !!session.user,
+        data: session || null
     }
 })

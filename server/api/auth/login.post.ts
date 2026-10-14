@@ -1,62 +1,94 @@
-import bcrypt from "bcryptjs";
+import bcrypt from "bcryptjs"
 
-export default eventHandler(async (event) => {
-    const user = await getUserSession(event);
-    const body = await readBody(event);
-    
-    if (user) {
-        throw createError({
-            statusCode: 409,
-            statusMessage: "User is already logged in"
-        })
-    }
+export default defineEventHandler(async (event) => {
+  // 1. Check existing session
+  const session = await getUserSession(event)
 
-    const { email, pass } = body;
-    
-    const ExUser = await prisma.user.findFirst({
-        where: {
-            email
-        }, 
-        select: {
-            id: true,
-            name: true,
-            email: true,
-            username: true,
-            password: true,
-            phone: true,
-            role: true
-        }
+  if (session.user) {
+    throw createError({
+      statusCode: 409,
+      statusMessage: "Already logged in",
+      message: "User is already logged in.",
     })
+  }
 
-    if (!ExUser) {
-        throw createError({
-            statusCode: 404,
-            statusMessage: "User is not found with this email."
-        })
-    }
+  // 2. Read request body
+  const body = await readBody(event)
 
-    const isPasswordValid = await bcrypt.compare(pass, ExUser.password);
+  const email = body?.email?.trim().toLowerCase()
+  const pass = body?.pass
 
-    if (!isPasswordValid) {
-        throw createError({
-            statusCode: 401,
-            statusMessage: "Password is incorrect.",
-            message: "Please provide correct password to login."
-        })
-    }
-
-    await setUserSession(event, {
-        user: {
-            id: ExUser.id,
-            name: ExUser.name,
-            email: ExUser.email,
-            role: ExUser.role,
-            username: ExUser.username,
-            phone: ExUser.phone,
-        }
+  // 3. Validate input
+  if (!email || !pass) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: "Invalid request",
+      message: "Email and password are required.",
     })
-    
-    return {
-        success: true
-    }
+  }
+
+  // 4. Find user
+  const user = await prisma.user.findUnique({
+    where: {
+      email,
+    },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      username: true,
+      password: true,
+      phone: true,
+      role: true,
+    },
+  })
+
+  // 5. Don't reveal whether the email exists
+  if (!user) {
+    throw createError({
+      statusCode: 401,
+      statusMessage: "Authentication failed",
+      message: "Invalid email or password.",
+    })
+  }
+
+  // 6. Verify password
+  const passwordValid = await bcrypt.compare(
+    pass,
+    user.password
+  )
+
+  if (!passwordValid) {
+    throw createError({
+      statusCode: 401,
+      statusMessage: "Authentication failed",
+      message: "Invalid email or password.",
+    })
+  }
+
+  // 7. Create user session
+  await setUserSession(event, {
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      username: user.username,
+      phone: user.phone,
+      role: user.role,
+    },
+  })
+
+  // 8. Return clean response
+  return {
+    success: true,
+    message: "Login successful.",
+    user: {
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      username: user.username,
+      phone: user.phone,
+      role: user.role,
+    },
+  }
 })

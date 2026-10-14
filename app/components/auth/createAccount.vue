@@ -8,7 +8,7 @@ const loading = ref(false);
 
 
 /* ---------- step 1: basic details + role ---------- */
-const accountType = ref("CUSTOMER"); 
+const accountType = ref("CUSTOMER");
 const otpToVerify = ref("");
 const form = ref({
     name: "",
@@ -18,6 +18,12 @@ const form = ref({
 });
 
 const detailsError = ref("");
+
+const validateError = ref({
+    error: false,
+    message: "",
+    type: ""
+});
 
 function validateDetails() {
     detailsError.value = "";
@@ -31,6 +37,65 @@ function validateDetails() {
     }
     return true;
 }
+
+
+async function checkDetails(param) {
+    if (!form.value[param]) return false;
+
+    validateError.value = {
+        error: false,
+        message: "",
+        type: ""
+    }
+
+    const { success } = await $fetch("/api/user/user", {
+        method: "GET",
+        params: {
+            [param]: form.value[param],
+        }
+    });
+    return success;
+}
+
+let emailTimeout = null;
+let usernameTimeout = null;
+
+function checkEmail() {
+    clearTimeout(emailTimeout);
+
+    emailTimeout = setTimeout(async () => {
+        const success = await checkDetails("email");
+
+        if (success) {
+            validateError.value = {
+                error: true,
+                message: "Email already exists",
+                type: "email"
+            }
+            return true;
+        }
+    }, 1000);
+}
+
+
+function checkUsername() {
+    clearTimeout(usernameTimeout);
+
+    usernameTimeout = setTimeout(async () => {
+        const success = await checkDetails("username");
+
+        if (success) {
+            validateError.value = {
+                error: true,
+                message: "Username already exists",
+                type: "username"
+            }
+            return true;
+        }
+    }, 1000);
+}
+
+
 
 async function SendOtp() {
     loading.value = true
@@ -48,6 +113,7 @@ async function SendOtp() {
         success: true
     };
 }
+
 async function goToOtp() {
     if (!validateDetails()) return;
     const { success } = await SendOtp();
@@ -154,24 +220,41 @@ const canSubmit = computed(
 
 async function submit() {
     if (!canSubmit.value) return;
+
     loading.value = true;
-    
-    await $fetch("/api/user", {
-        method: "POST",
-        body: {
-            name: form.value.name,
-            username: form.value.username,
-            email: form.value.email,
-            phone: form.value.phone,
-            role: accountType.value,
-            password: password.value
+
+    try {
+        const { success, data } = await $fetch("/api/user/user", {
+            method: "POST",
+            body: {
+                name: form.value.name,
+                username: form.value.username,
+                email: form.value.email,
+                phone: form.value.phone,
+                role: accountType.value,
+                password: password.value
+            }
+        });
+
+        if (!success) {
+            console.log(data);
+            alert(data?.message || "Something went wrong. Please try again.");
+            return;
         }
-    })
 
-    loading.value = false;
+        // Success
+        console.log("User created successfully");
 
+    } catch (error) {
+        console.error("Signup error:", error);
+
+        alert("Something went wrong. Please try again.");
+
+    } finally {
+        // This ALWAYS runs
+        loading.value = false;
+    }
 }
-
 onUnmounted(() => clearInterval(resendHandle));
 
 /* ---------- decorative stat widget (unchanged) ---------- */
@@ -245,7 +328,7 @@ onMounted(() => {
                                         <circle cx="12" cy="7" r="4" />
                                     </svg>
                                     <input v-model="form.name" type="text" placeholder="Aisha Khan"
-                                        class="h-12 backdrop-blur-sm w-full rounded-lg border border-[#E4DFD1] pl-10 pr-3.5 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15" />
+                                        class="h-12 backdrop-blur-sm w-full rounded-lg bg-white border border-[#E4DFD1] pl-10 pr-3.5 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15" />
                                 </div>
                             </label>
 
@@ -259,9 +342,13 @@ onMounted(() => {
                                         <circle cx="9" cy="7" r="4" />
                                         <path d="M22 8v6M19 11h6" />
                                     </svg>
-                                    <input v-model="form.username" type="text" placeholder="aisha.k"
-                                        class="h-12 backdrop-blur-sm w-full rounded-lg border border-[#E4DFD1] pl-10 pr-3.5 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15" />
+                                    <input v-model="form.username" v-on:blur="checkUsername" type="text"
+                                        :class="validateError.type === 'username' && validateError.error ? 'bg-red-50 border-red-400': 'bg-white border-[#E4DFD1]'"
+                                        placeholder="aisha.k"
+                                        class="h-12 backdrop-blur-sm w-full border rounded-lg pl-10 pr-3.5 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15" />
                                 </div>
+                                <p v-if="validateError.type === 'username' && validateError.error"
+                                    class="text-xs text-red-400 mt-1">{{ validateError.message }}</p>
                             </label>
                         </div>
 
@@ -274,9 +361,14 @@ onMounted(() => {
                                     <rect x="2" y="4" width="20" height="16" rx="2" />
                                     <path d="m22 6-10 7L2 6" />
                                 </svg>
-                                <input v-model="form.email" type="email" placeholder="you@email.com"
-                                    class="h-12 backdrop-blur-sm w-full rounded-lg border border-[#E4DFD1] pl-10 pr-3.5 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15" />
+                                <input v-model="form.email" @blur="checkEmail" type="email" placeholder="you@email.com"
+                                    :class="validateError.type === 'email' && validateError.error
+                                        ? 'bg-red-50 border-red-300'
+                                        : 'bg-white border-[#E4DFD1]'"
+                                    class="h-12 w-full rounded-lg border pl-10 pr-3.5 text-sm text-[#1C1A17] outline-none" />
                             </div>
+                            <p v-if="validateError.type === 'email' && validateError.error"
+                                class="text-xs text-red-400 mt-1">{{ validateError.message }}</p>
                         </label>
 
                         <label class="flex flex-col gap-1.5">
@@ -292,7 +384,7 @@ onMounted(() => {
                                         d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z" />
                                 </svg>
                                 <input v-model="form.phone" type="tel" placeholder="98765 43210"
-                                    class="h-12 backdrop-blur-sm w-full rounded-lg border border-[#E4DFD1] pl-10 pr-3.5 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15" />
+                                    class="h-12 backdrop-blur-sm w-full rounded-lg bg-white border border-[#E4DFD1] pl-10 pr-3.5 text-sm text-[#1C1A17] placeholder-[#B7AF9C] outline-none transition-all focus:border-[#00573D] focus:ring-2 focus:ring-[#00573D]/15" />
                             </div>
                         </label>
 
@@ -329,7 +421,7 @@ onMounted(() => {
                      active:translate-y-0
                      active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.18),0_1px_2px_rgba(0,87,61,0.15)]"
                             style="background: linear-gradient(180deg, #087652 0%, #00573D 100%)">
-                            <span class="relative z-10">{{loading ? 'Processing...' : 'Continue'}}</span>
+                            <span class="relative z-10">{{ loading ? 'Processing...' : 'Continue' }}</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                                 class="relative z-10 transition-transform duration-200 group-hover:translate-x-0.5"
@@ -361,14 +453,6 @@ onMounted(() => {
                                     d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.962L3.964 7.294C4.672 5.167 6.656 3.58 9 3.58z" />
                             </svg>
                             <span class="hidden lg:inline">Google</span>
-                        </button>
-                        <button type="button"
-                            class="flex-1 h-12 rounded-lg cursor-pointer bg-white border border-[#E4DFD1] flex items-center justify-center gap-2 text-sm text-[#1C1A17] hover:bg-[#FAF7F0] hover:border-[#D9D0B8] transition-colors">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="#1C1A17">
-                                <path
-                                    d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zM20.929 17.14c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8C4.706 18.38 3.67 15.57 3.67 12.92c0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.652.95 3.559.95.865 0 2.222-1.01 3.873-1.01.63 0 2.833.06 4.278 2.14-.112.07-2.556 1.5-2.556 4.5.03 3.6 3.13 4.79 3.163 4.8-.03.09-.5 1.72-1.61 3.39z" />
-                            </svg>
-                            <span class="hidden lg:inline">Apple</span>
                         </button>
                         <button type="button"
                             class="flex-1 h-12 rounded-lg cursor-pointer bg-white border border-[#E4DFD1] flex items-center justify-center gap-2 text-sm text-[#1C1A17] hover:bg-[#FAF7F0] hover:border-[#D9D0B8] transition-colors">
@@ -534,7 +618,7 @@ onMounted(() => {
                             </span>
                         </label>
 
-                        <button type="submit" :disabled="!canSubmit" class="group cursor-pointer relative mt-1 flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-lg text-sm font-medium tracking-wide text-white
+                        <button type="submit" :disabled="!canSubmit || loading" class="group cursor-pointer relative mt-1 flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-lg text-sm font-medium tracking-wide text-white
                      transition-all duration-200
                      shadow-[inset_0_1px_0_rgba(255,255,255,0.16),inset_0_-2px_4px_rgba(0,0,0,0.12),0_1px_2px_rgba(0,87,61,0.15),0_4px_12px_rgba(0,87,61,0.18)]
                      hover:-translate-y-px disabled:hover:translate-y-0
@@ -543,7 +627,7 @@ onMounted(() => {
                      active:shadow-[inset_0_2px_5px_rgba(0,0,0,0.18),0_1px_2px_rgba(0,87,61,0.15)]
                      disabled:opacity-50 disabled:cursor-not-allowed"
                             style="background: linear-gradient(180deg, #087652 0%, #00573D 100%)">
-                            <span class="relative z-10">Create account</span>
+                            <span class="relative z-10">{{ loading ? "Processing..." : "Create account" }}</span>
                             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                 stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
                                 class="relative z-10 transition-transform duration-200 group-hover:translate-x-0.5"

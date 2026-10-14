@@ -24,7 +24,8 @@ export default eventHandler(async (event) => {
     if (existingUser) {
         throw createError({
             statusCode: 409,
-            statusMessage: "Email or username already exists."
+            statusMessage: "Email or username already exists.",
+            message: "Email or username already exists."
         });
     }
     const hash = await bcrypt.hash(password, 12)
