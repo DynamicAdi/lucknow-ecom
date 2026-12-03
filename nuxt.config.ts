@@ -14,7 +14,8 @@ export default defineNuxtConfig({
     '@nuxt/fonts',
     '@nuxt/image',
     'nuxt-auth-utils',
-    'nuxt-nodemailer'
+    'nuxt-nodemailer',
+    '@nuxt/ui'
   ],
   nodemailer: {
     host: 'smtp.gmail.com',
@@ -24,5 +25,11 @@ export default defineNuxtConfig({
       user: '',
       pass: '',
     }
+  },
+
+  routeRules: {
+    '/': {appLayout: 'default'},
+    '/admin': {appLayout: 'admin'},
+    '/admin/**': {appLayout: 'admin'}
   }
 })

@@ -92,69 +92,203 @@ model Address {
   updatedAt DateTime @updatedAt
 }
 
+enum ProductStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum CollectionStatus {
+  DRAFT
+  SCHEDULED
+  LIVE
+}
+
+// Categories form a tree: a "subcategory" is a Category with a parentId.
 model Category {
-  id          String   @id @default(uuid())
-  name        String   @unique
+  id          String  @id @default(uuid())
+  name        String  @unique
   description String?
   image       String?
+
+  parentId String?
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryTree")
+
   products products[]
 
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Brand {
+  id          String        @id @default(uuid())
+  name        String        @unique
+  slug        String        @unique
+  origin      String?
+  description String?
+  logo        String?
+  status      ProductStatus @default(ACTIVE)
+  products    products[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// A hand-picked group of products (many-to-many with products).
+model Collection {
+  id          String           @id @default(uuid())
+  name        String
+  slug        String           @unique
+  description String?
+  image       String?
+  status      CollectionStatus @default(DRAFT)
+  publishAt   DateTime?
+  products    products[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model products {
   id   String @id @default(uuid())
   slug String @unique
 
-  title       String
-  description String
-  images      String[]
-  type        ClothType @default(READYMADE)
+  // --- identity -----------------------------------------------------------
+  title            String
+  sku              String?       @unique
+  shortDescription String?
+  description      String
+  images           String[]
+  videoUrl         String?
+  sizeChart        String?
+  tags             String[]
+  type             ClothType     @default(READYMADE)
+  status           ProductStatus @default(DRAFT)
+  featured         Boolean       @default(false)
 
-  disCountPrice Int
-  discount      Int?
-  price         Int
+  // --- pricing & tax ------------------------------------------------------
+  price         Int // MRP
+  discount      Int? // percent off
+  disCountPrice Int // selling price
+  costPrice     Int? // internal, never shown to customers
+  gstRate       Int?
+  hsnCode       String?
 
+  // --- inventory ----------------------------------------------------------
+  trackInventory    Boolean @default(true)
+  stock             Int     @default(0)
+  lowStockThreshold Int     @default(10)
+  allowBackorder    Boolean @default(false)
+  variants          ProductVariant[]
+
+  // --- attributes ---------------------------------------------------------
   size       String[]
-  material   String
-  highlights String[]
   colors     String[]
+  material   String
+  pattern    String?
+  work       String? // e.g. Chikankari, Zardozi, Block print
+  occasion   String[]
+  neckline   String?
+  sleeveType String?
+  length     String?
+  fit        String?
+  highlights String[]
 
+  // --- details ------------------------------------------------------------
   careInstructions String[]
-  Specifications   Json[]
-  fitInstructions  Json[]
+  Specifications   Json[] // [{ label, value }]
+  fitInstructions  Json[] // [{ label, value }]
 
-  customizationOptions Json[]
-  createdAt            DateTime   @default(now())
-  updatedAt            DateTime   @updatedAt
-  carts                Cart[]
-  ratings              Ratings[]
-  couponId             String
-  coupons              Coupon     @relation("CouponProducts", references: [id], fields: [couponId])
-  orders               Order[]
-  category             Category?  @relation(fields: [categoryId], references: [id])
-  categoryId           String?
-  wishlists            Wishlist[]
+  // --- shipping & returns -------------------------------------------------
+  weightGrams      Int?
+  lengthCm         Int?
+  widthCm          Int?
+  heightCm         Int?
+  shipsInDays      Int     @default(2)
+  freeShipping     Boolean @default(false)
+  codAvailable     Boolean @default(true)
+  returnable       Boolean @default(true)
+  returnWindowDays Int     @default(7)
+
+  // --- SEO ----------------------------------------------------------------
+  seoTitle       String?
+  seoDescription String?
+
+  // --- customisable (type = CUSTOM) ----------------------------------------
+  leadTimeDays         Int? // days to make a customised piece
+  minQuantity          Int             @default(1)
+  maxQuantity          Int?
+  customizations       Customization[] @relation("ProductCustomizations")
+  customizationOptions Json[] // legacy snapshot, prefer `customizations`
+
+  // --- relations ----------------------------------------------------------
+  carts       Cart[]
+  ratings     Ratings[]
+  orders      Order[]
+  wishlists   Wishlist[]
+  collections Collection[]
+  category    Category?  @relation(fields: [categoryId], references: [id])
+  categoryId  String?
+  brand       Brand?     @relation(fields: [brandId], references: [id])
+  brandId     String?
+  couponId    String? // was required; a product shouldn't need a coupon
+  coupons     Coupon?    @relation("CouponProducts", references: [id], fields: [couponId])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
+// One row per size × colour of a ready-made product.
+model ProductVariant {
+  id        String   @id @default(uuid())
+  productId String
+  product   products @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku       String   @unique
+  size      String?
+  color     String?
+  price     Int? // overrides the product's selling price when set
+  stock     Int      @default(0)
+  image     String?
+
+  @@unique([productId, size, color])
+}
+
+// A group of choices a customer makes on a customisable product, e.g. "Neckline", "Embroidery text", "Colour".
 model Customization {
-  id                  String                 @id @default(nanoid())
-  CustomisationTitle  String
+  id                 String              @id @default(nanoid())
+  CustomisationTitle String
+  description        String?
+  type               CustomisationType[] // COLOR | SIZE | DESIGN | MATERIAL
+  isRequired         Boolean             @default(false)
+  sortOrder          Int                 @default(0)
+
   CustomisationOption customisationOptions[]
-  type                CustomisationType[]
+  products            products[]             @relation("ProductCustomizations")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
 }
 
+// One choice inside a group (a swatch, a design, a text box …).
 model customisationOptions {
   id             String                   @id @default(nanoid())
   title          String
   subtitle       String?
-  price          Int
-  optionType     CustomisationOptionType?
-  InputVal       String[]
-  SelectedOption String[]
+  price          Int // extra charge when chosen
+  optionType     CustomisationOptionType? // SELECT | MULTI_SELECT | INPUT | MULTI_INPUT
+  InputVal       String[] // labels for INPUT / MULTI_INPUT (e.g. "Bust", "Waist", "Name to embroider")
+  SelectedOption String[] // pre-selected / allowed values
 
-  customization   Customization? @relation(fields: [customizationId], references: [id])
+  colorHex    String? // swatch colour for COLOR options
+  image       String? // preview image for DESIGN / MATERIAL options
+  placeholder String?
+  maxLength   Int?
+  isDefault   Boolean @default(false)
+  isAvailable Boolean @default(true)
+  sortOrder   Int     @default(0)
+
+  customization   Customization? @relation(fields: [customizationId], references: [id], onDelete: Cascade)
   customizationId String?
 }
 
@@ -180,6 +314,7 @@ model Cart {
   product   products @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   quantity  Int      @default(1)
+  customization Json? // customer's choices for a customisable product
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -206,6 +341,7 @@ model Order {
   quantity  Int       @default(1)
   total     Int
   status    String    @default("PENDING")
+  customization Json? // customer's choices + price breakdown for a customisable product
   userId    String
   productId String
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
